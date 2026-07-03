@@ -1,0 +1,12 @@
+[package]
+name = "trybuild-vendored-repro"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[dependencies]
+itoa = "1"
+
+[dev-dependencies]
+trybuild = "1.0"
