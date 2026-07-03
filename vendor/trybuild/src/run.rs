@@ -22,7 +22,7 @@ use std::str;
 #[derive(Debug)]
 pub(crate) struct Project {
     pub dir: Directory,
-    source_dir: Directory,
+    pub source_dir: Directory,
     pub target_dir: Directory,
     pub name: String,
     update: Update,

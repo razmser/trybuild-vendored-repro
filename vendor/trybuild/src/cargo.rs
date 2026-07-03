@@ -4,6 +4,7 @@ use crate::manifest::Name;
 use crate::run::Project;
 use crate::rustflags;
 use serde_derive::Deserialize;
+use std::ffi::OsString;
 use std::fs::File;
 use std::path::PathBuf;
 use std::process::{Command, Output, Stdio};
@@ -42,7 +43,7 @@ fn cargo(project: &Project) -> Command {
 
 fn cargo_with_rustflags(project: &Project, extra_rustflags: &[&'static str]) -> Command {
     let mut cmd = raw_cargo();
-    cmd.current_dir(&project.dir);
+    cmd.current_dir(&project.source_dir);
     cmd.envs(cargo_target_dir(project));
     cmd.env_remove("RUSTFLAGS");
     cmd.env("CARGO_INCREMENTAL", "0");
@@ -53,6 +54,12 @@ fn cargo_with_rustflags(project: &Project, extra_rustflags: &[&'static str]) -> 
     cmd.arg(format!("--config=target.{TARGET}.rustflags={rustflags}"));
 
     cmd
+}
+
+fn manifest_path(project: &Project) -> OsString {
+    let mut arg = OsString::from("--manifest-path=");
+    arg.push(path!(project.dir / "Cargo.toml"));
+    arg
 }
 
 fn cargo_target_dir(project: &Project) -> impl Iterator<Item = (&'static str, PathBuf)> {
@@ -87,7 +94,10 @@ pub(crate) fn build_dependencies(project: &mut Project) -> Result<()> {
         }
         Err(err) => {
             if err.kind() == io::ErrorKind::NotFound {
-                let _ = cargo(project).arg("generate-lockfile").status();
+                let _ = cargo(project)
+                    .arg("generate-lockfile")
+                    .arg(manifest_path(project))
+                    .status();
             }
         }
     }
@@ -95,6 +105,7 @@ pub(crate) fn build_dependencies(project: &mut Project) -> Result<()> {
     let mut command = cargo(project);
     command
         .arg(if project.has_pass { "build" } else { "check" })
+        .arg(manifest_path(project))
         .args(target())
         .arg("--bin")
         .arg(&project.name)
@@ -119,6 +130,7 @@ pub(crate) fn build_dependencies(project: &mut Project) -> Result<()> {
 pub(crate) fn build_test(project: &Project, name: &Name) -> Result<Output> {
     let _ = cargo(project)
         .arg("clean")
+        .arg(manifest_path(project))
         .arg("--package")
         .arg(&project.name)
         .arg("--color=never")
@@ -128,6 +140,7 @@ pub(crate) fn build_test(project: &Project, name: &Name) -> Result<Output> {
 
     cargo_with_rustflags(project, &["--diagnostic-width=140"])
         .arg(if project.has_pass { "build" } else { "check" })
+        .arg(manifest_path(project))
         .args(target())
         .arg("--bin")
         .arg(name)
@@ -142,6 +155,7 @@ pub(crate) fn build_test(project: &Project, name: &Name) -> Result<Output> {
 pub(crate) fn build_all_tests(project: &Project) -> Result<Output> {
     let _ = cargo(project)
         .arg("clean")
+        .arg(manifest_path(project))
         .arg("--package")
         .arg(&project.name)
         .arg("--color=never")
@@ -151,6 +165,7 @@ pub(crate) fn build_all_tests(project: &Project) -> Result<Output> {
 
     cargo_with_rustflags(project, &["--diagnostic-width=140"])
         .arg(if project.has_pass { "build" } else { "check" })
+        .arg(manifest_path(project))
         .args(target())
         .arg("--bins")
         .args(features(project))
@@ -165,6 +180,7 @@ pub(crate) fn build_all_tests(project: &Project) -> Result<Output> {
 pub(crate) fn run_test(project: &Project, name: &Name) -> Result<Output> {
     cargo(project)
         .arg("run")
+        .arg(manifest_path(project))
         .args(target())
         .arg("--bin")
         .arg(name)
